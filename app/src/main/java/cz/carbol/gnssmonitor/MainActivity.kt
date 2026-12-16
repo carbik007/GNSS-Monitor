@@ -2333,6 +2333,27 @@ private fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(14.dp))
+                Text(t(language, "Vývoj a bezpečnost", "Development and security"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    t(
+                        language,
+                        "Zdrojový kód aplikace je veřejně dostupný na GitHubu. Nové verze jsou automaticky sestavovány a digitálně podepisovány pomocí GitHub Actions. Používané knihovny a komponenty jsou pravidelně kontrolovány nástrojem Dependabot a podle potřeby aktualizovány s ohledem na bezpečnost a kompatibilitu. Aplikace instalovaná mimo Google Play při spuštění kontroluje dostupnost nové verze a nabízí přímé stažení APK. Aktualizace instalací z Google Play zajišťuje Google Play.",
+                        "The app's source code is publicly available on GitHub. New releases are automatically built and digitally signed using GitHub Actions. Libraries and components are regularly checked by Dependabot and updated as needed for security and compatibility. Apps installed outside Google Play check for new versions at startup and offer direct APK downloads. Google Play manages updates for its own installations."
+                    ),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/carbik007/GNSS-Monitor"))) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(t(language, "Zdrojový kód na GitHubu", "Source code on GitHub"))
+                }
                 OutlinedButton(onClick = { UpdateChecker.check(context, true) }, modifier = Modifier.fillMaxWidth()) {
                     Text(t(language, "Zkontrolovat aktualizace", "Check for updates"))
                 }
