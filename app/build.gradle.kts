@@ -11,8 +11,8 @@ android {
         applicationId = "cz.carbol.gnssmonitor"
         minSdk = 24
         targetSdk = 36
-        versionCode = 64
-        versionName = "1.9.28"
+        versionCode = 65
+        versionName = "1.9.29"
     }
 
     signingConfigs {
