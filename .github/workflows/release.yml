@@ -1,7 +1,15 @@
 name: Android release
 on:
   push:
+    branches: [main]
+    paths:
+      - 'app/build.gradle.kts'
+      - '.github/workflows/release.yml'
     tags: ['v*']
+  workflow_dispatch:
+concurrency:
+  group: android-release
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -21,9 +29,26 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
-      - name: Verify tag
-        run: grep -F "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
+      - name: Determine release version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          VERSION=$(sed -nE 's/^[[:space:]]*versionName = "([0-9]+\.[0-9]+\.[0-9]+)"[[:space:]]*$/\1/p' app/build.gradle.kts)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          TAG="v$VERSION"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == "$TAG" ]]
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build signed APK and AAB
+        if: steps.version.outputs.build == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -37,9 +62,11 @@ jobs:
           gradle --no-daemon :app:assembleRelease :app:bundleRelease
           gradle --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > dependencies.txt
       - name: Publish release
+        if: steps.version.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk GNSS-Monitor-${GITHUB_REF_NAME}.apk
-          cp app/build/outputs/bundle/release/app-release.aab GNSS-Monitor-${GITHUB_REF_NAME}.aab
-          gh release create "$GITHUB_REF_NAME" GNSS-Monitor-*.apk GNSS-Monitor-*.aab dependencies.txt --verify-tag --generate-notes
+          TAG='${{ steps.version.outputs.tag }}'
+          cp app/build/outputs/apk/release/app-release.apk GNSS-Monitor-${TAG}.apk
+          cp app/build/outputs/bundle/release/app-release.aab GNSS-Monitor-${TAG}.aab
+          gh release create "$TAG" GNSS-Monitor-*.apk GNSS-Monitor-*.aab dependencies.txt --target "$GITHUB_SHA" --generate-notes
