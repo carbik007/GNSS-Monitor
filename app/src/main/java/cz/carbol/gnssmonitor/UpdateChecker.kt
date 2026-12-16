@@ -18,7 +18,6 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 internal object UpdateChecker {
-    private const val RELEASES = "https://github.com/carbik007/GNSS-Monitor/releases/latest"
     private const val API = "https://api.github.com/repos/carbik007/GNSS-Monitor/releases/latest"
     private var running = false
     private fun activity(c: Context): Activity? = when (c) {
@@ -52,7 +51,7 @@ internal object UpdateChecker {
         running = true
         owner.lifecycleScope.launch {
             try {
-                val latest = withContext(Dispatchers.IO) {
+                val (latest, downloadUrl) = withContext(Dispatchers.IO) {
                     val conn = URL(API).openConnection() as HttpsURLConnection
                     try {
                         conn.connectTimeout = 5000; conn.readTimeout = 5000
@@ -62,7 +61,16 @@ internal object UpdateChecker {
                         kotlin.check(conn.responseCode == 200)
                         val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                         kotlin.check(!json.optBoolean("draft") && !json.optBoolean("prerelease"))
-                        json.getString("tag_name")
+                        val tag = json.getString("tag_name")
+                        kotlin.check(version(tag) != null)
+                        val expectedName = "GNSS-Monitor-$tag.apk"
+                        val expectedUrl = "https://github.com/carbik007/GNSS-Monitor/releases/download/$tag/$expectedName"
+                        val assets = json.getJSONArray("assets")
+                        val apkUrl = (0 until assets.length()).map { assets.getJSONObject(it) }
+                            .firstOrNull { it.optString("name") == expectedName &&
+                                it.optString("browser_download_url") == expectedUrl }
+                            ?.getString("browser_download_url") ?: error("APK unavailable")
+                        tag to apkUrl
                     } finally { conn.disconnect() }
                 }
                 val current = a.packageManager.getPackageInfo(a.packageName, 0).versionName.orEmpty()
@@ -71,8 +79,8 @@ internal object UpdateChecker {
                 if (a.isFinishing || a.isDestroyed) return@launch
                 if (newer(remote, local)) {
                     AlertDialog.Builder(a).setTitle(msg("Nová verze $latest", "New version $latest"))
-                        .setMessage(msg("Aktualizace je dostupná na GitHubu.", "An update is available on GitHub."))
-                        .setPositiveButton(msg("Stáhnout", "Download")) { _, _ -> open(RELEASES) }
+                        .setMessage(msg("Stáhnout instalační soubor APK nové verze?", "Download the new version APK?"))
+                        .setPositiveButton(msg("Stáhnout", "Download")) { _, _ -> open(downloadUrl) }
                         .setNegativeButton(msg("Později", "Later"), null).show()
                 } else if (manual) Toast.makeText(a, msg("Máte aktuální verzi.", "You are up to date."), Toast.LENGTH_SHORT).show()
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
