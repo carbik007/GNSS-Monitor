@@ -1,0 +1,1 @@
+GNSS Monitor 1.9.24 — layout-only update. versionCode 60. Surface refresh stays 200 ms. Host-controlled left panel cannot be removed by Canvas; its text is minimized. Telemetry fitted to visible right-side Surface with adaptive typography. No changes to GNSS/Car Hardware data collection.
